@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests (ASan + UBSan)
+        run: make test CXX=${{ matrix.cxx }}
+      - name: Stress test (ASan + UBSan)
+        run: make stress CXX=${{ matrix.cxx }}
+      - name: Long stress test (release, several seeds)
+        run: |
+          make build/stress_test_release CXX=${{ matrix.cxx }}
+          for seed in 1 2 3; do ./build/stress_test_release --seed $seed --diff-ops 500000 --big-ops 2000000; done
+      - name: Demo
+        run: make demo CXX=${{ matrix.cxx }}
+      - name: Benchmark (smoke run; shared CI runners are too noisy for real numbers)
+        run: |
+          make build/bench build/bench_baseline CXX=${{ matrix.cxx }}
+          ./build/bench --ops 500000
+          ./build/bench_baseline --ops 500000
+
+  cmake-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DOB_SANITIZE=undefined
+      - name: Build
+        run: cmake --build build -j
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

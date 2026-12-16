@@ -1,0 +1,63 @@
+# Demo: one instrument (think BTC/USD). Prices are ticks, quantities lots,
+# quote balances are price * qty.
+
+# --- three traders ---------------------------------------------------------
+account
+account
+account
+deposit 0 base 100
+deposit 1 quote 100000
+deposit 2 base 50
+deposit 2 quote 50000
+
+# --- build a book: sells reserve base, buys reserve price * qty quote -------
+limit 0 sell 101 10
+limit 0 sell 102 15
+limit 2 sell 101 5
+limit 1 buy 99 20
+limit 2 buy 98 10
+book
+balance 0
+balance 1
+
+# --- price-time priority: acct 1 buys 12 @ 101 ----------------------------
+# order 1 (acct 0) arrived before order 3 (acct 2) at 101, so it fills first.
+limit 1 buy 101 12
+book
+
+# --- market buy sweeps 101 then 102 at the makers' prices ------------------
+market 1 buy 10
+balance 1
+
+# --- price improvement: buy limit 105 fills at 102, the difference returns --
+limit 1 buy 105 5
+balance 1
+
+# --- IOC: fills what crosses now (20 @ 99, 10 @ 98), cancels the other 10 --
+limit 0 sell 98 40 ioc
+book
+
+# --- cancellations ---------------------------------------------------------
+limit 1 buy 100 5
+cancel 2 10
+cancel 1 10
+cancel 1 10
+balance 1
+
+# --- self-trade prevention: acct 0 crosses its own resting sell @ 102 --------
+# The resting sell is canceled instead of trading; the buy then rests.
+deposit 0 quote 10000
+limit 0 buy 102 1
+book
+
+# --- market sell: hits the bid, unfilled remainder is canceled ---------------
+market 1 sell 5
+
+# --- rejections and refusals -------------------------------------------------
+limit 1 buy 100 100000
+limit 1 buy 0 10
+market 2 sell 1000
+withdraw 0 base 1000
+
+book
+check
